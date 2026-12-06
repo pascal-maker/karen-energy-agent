@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-06T20:34:34+00:00",
+ "generated_at": "2026-12-06T22:49:03+00:00",
  "market": "BE",
  "spot": {
   "unit": "EUR/MWh",
@@ -801,7 +801,7 @@
    ]
   },
   "stale": false,
-  "updated_at": "2026-12-06T20:34:34+00:00"
+  "updated_at": "2026-12-06T22:49:03+00:00"
  },
  "history": {
   "unit": "EUR/MWh",
@@ -907,7 +907,7 @@
    "avg_so_far": 313.38
   },
   "stale": false,
-  "updated_at": "2026-12-06T20:34:34+00:00"
+  "updated_at": "2026-12-06T22:49:03+00:00"
  },
  "forecast": {
   "unit": "EUR/MWh",
@@ -1000,7 +1000,7 @@
    }
   ],
   "stale": false,
-  "updated_at": "2026-12-06T20:34:34+00:00"
+  "updated_at": "2026-12-06T22:49:03+00:00"
  },
  "contracts": {
   "as_of": "2026-11-18",
