@@ -2,7 +2,7 @@
 
 The Framer site loads Karen's chat with JavaScript, so an agent that reads the raw HTML sees only
 "Karen wordt geladen…". This file says what Karen does and how to call her API, without a script.
-They only describe endpoints that exist in energy_voice_app.py; tests/test_karen_agent_pages.py checks that.
+It only describes endpoints that exist in energy_voice_app.py; tests/test_karen_agent_pages.py checks that.
 """
 
 from __future__ import annotations
