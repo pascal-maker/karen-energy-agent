@@ -59,6 +59,7 @@ from luminus_harness.gemma_answer import (
     standalone_question,
     mentions_energy,
 )
+from luminus_harness import agent_pages
 from luminus_harness.invoice_analysis import analyze_invoice_chunks, answer_uploaded_pdf_question
 from luminus_harness.invoice_retrieval import warm_up as warm_up_invoice_embeddings
 from luminus_harness.invoice_sections import page_texts_from_pdf
@@ -1532,6 +1533,19 @@ async def karen_component() -> Response:
         media_type="text/javascript",
         headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=60"},
     )
+
+
+def _public_base_url(request: Request) -> str:
+    """The Space's public https address (Hugging Face sets SPACE_HOST); the request's own address elsewhere."""
+    host = os.getenv("SPACE_HOST", "").strip()
+    return f"https://{host}" if host else str(request.base_url)
+
+
+@api_app.get("/llms.txt", include_in_schema=False)
+async def llms_txt_file(request: Request) -> Response:
+    """What Karen does and how to call her API, as plain text for AI agents."""
+    return Response(agent_pages.llms_txt(_public_base_url(request)), media_type="text/plain; charset=utf-8",
+                    headers={"Cache-Control": "public, max-age=3600"})
 
 
 @api_app.get("/", include_in_schema=False)
