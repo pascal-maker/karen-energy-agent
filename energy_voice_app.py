@@ -27,7 +27,7 @@ import numpy as np# used to handle audio data
 import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import RedirectResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 from agents import Runner, TResponseInputItem, set_tracing_disabled# used to create the agent
 from agents.voice import AudioInput, VoicePipeline, VoicePipelineConfig, VoiceWorkflowBase# used to create the voice agent
@@ -1546,12 +1546,6 @@ async def llms_txt_file(request: Request) -> Response:
     """What Karen does and how to call her API, as plain text for AI agents."""
     return Response(agent_pages.llms_txt(_public_base_url(request)), media_type="text/plain; charset=utf-8",
                     headers={"Cache-Control": "public, max-age=3600"})
-
-
-@api_app.get("/about", include_in_schema=False)
-async def about_page(request: Request) -> HTMLResponse:
-    """The same as llms.txt as plain HTML, for browsers and agents that run no JavaScript."""
-    return HTMLResponse(agent_pages.about_html(_public_base_url(request)), headers={"Cache-Control": "public, max-age=3600"})
 
 
 @api_app.get("/", include_in_schema=False)

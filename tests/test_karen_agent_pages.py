@@ -1,4 +1,4 @@
-"""/llms.txt and /about: what Karen does, readable by AI agents without JavaScript."""
+"""/llms.txt: what Karen does, readable by AI agents without JavaScript."""
 
 import re
 
@@ -23,17 +23,6 @@ def test_llms_txt_is_plain_text_with_the_api(monkeypatch) -> None:
     assert "https://www.vtest.be/" in text
 
 
-def test_about_page_needs_no_javascript(monkeypatch) -> None:
-    reply = _client(monkeypatch).get("/about")
-    assert reply.status_code == 200
-    assert reply.headers["content-type"].startswith("text/html")
-    html = reply.text
-    assert "<script" not in html
-    assert "<title>Karen, Belgian energy assistant</title>" in html
-    assert 'href="https://karen.example.hf.space/llms.txt"' in html
-    assert "/api/contract-check" in html
-
-
 def test_pages_only_name_endpoints_that_exist() -> None:
     import energy_voice_app
     from luminus_harness import agent_pages
@@ -45,6 +34,5 @@ def test_pages_only_name_endpoints_that_exist() -> None:
 
 def test_pages_hold_no_personal_data(monkeypatch) -> None:
     client = _client(monkeypatch)
-    for path in ("/llms.txt", "/about"):
-        text = client.get(path).text
-        assert not re.search(r"@\w+\.\w+|BE\d{2}\s?\d{4}|5414\d{14}", text)
+    text = client.get("/llms.txt").text
+    assert not re.search(r"@\w+\.\w+|BE\d{2}\s?\d{4}|5414\d{14}", text)

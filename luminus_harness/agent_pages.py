@@ -1,13 +1,11 @@
-"""What Karen is, as plain text for AI agents and browsers that run no JavaScript: /llms.txt and /about.
+"""What Karen is, as plain text for AI agents: /llms.txt.
 
 The Framer site loads Karen's chat with JavaScript, so an agent that reads the raw HTML sees only
-"Karen wordt geladen…". These two pages say what Karen does and how to call her API, without a script.
+"Karen wordt geladen…". This file says what Karen does and how to call her API, without a script.
 They only describe endpoints that exist in energy_voice_app.py; tests/test_karen_agent_pages.py checks that.
 """
 
 from __future__ import annotations
-
-from html import escape
 
 SITE_URL = "https://ask-karen.framer.website/"
 V_TEST_URL = "https://www.vtest.be/"
@@ -65,43 +63,8 @@ def llms_txt(base_url: str) -> str:
         "## Links",
         "",
         f"- [Chat with Karen]({SITE_URL})",
-        f"- [About Karen, plain HTML]({base}/about)",
         f"- [V-test, compare all offers]({V_TEST_URL})",
         "",
     ]
     return "\n".join(lines)
 
-
-def about_html(base_url: str) -> str:
-    """The /about page: the same facts as llms.txt as plain HTML, readable without JavaScript."""
-    base = escape(base_url.rstrip("/"), quote=True)
-    does = "".join(f"<li>{escape(item)}</li>" for item in WHAT_KAREN_DOES)
-    privacy = "".join(f"<li>{escape(item)}</li>" for item in PRIVACY)
-    endpoints = "".join(
-        f"<li><code>{method} {escape(path)}</code>: {escape(text)}</li>" for method, path, text in ENDPOINTS
-    )
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Karen, Belgian energy assistant</title>
-<meta name="description" content="Karen reads your Belgian energy bill, tells you what you can save per year and answers energy questions with sources.">
-<link rel="alternate" type="text/plain" href="{base}/llms.txt" title="llms.txt">
-<style>body{{font:16px/1.55 system-ui,sans-serif;max-width:680px;margin:40px auto;padding:0 20px;color:#1f2a24}}a{{color:#234f38}}code{{font-size:14px}}</style>
-</head>
-<body>
-<main>
-<h1>Karen, Belgian energy assistant</h1>
-<p>Karen reads your Belgian energy bill, tells you what you can save per year and answers energy questions with sources. Dutch first; French and English work too. <a href="{SITE_URL}">Chat with Karen</a>.</p>
-<h2>What Karen does</h2>
-<ul>{does}</ul>
-<h2>For AI agents</h2>
-<p>Karen has a JSON API. The <a href="{base}/openapi.json">OpenAPI schema</a> lists every field; <a href="{base}/llms.txt">llms.txt</a> has the same overview as text.</p>
-<ul>{endpoints}</ul>
-<h2>Privacy</h2>
-<ul>{privacy}</ul>
-</main>
-</body>
-</html>
-"""
