@@ -206,3 +206,39 @@ def test_a_short_streamed_answer_is_not_lost(monkeypatch):
     deltas = []
     assert gemma_answer._generate_gemma("vraag", gemma_answer._SYSTEM_INSTRUCTION, deltas.append) == "Ja."
     assert deltas == ["Ja."]
+
+
+def test_visitors_get_a_friendly_error_and_health_shows_why(monkeypatch):
+    import energy_voice_app
+
+    def rejected(*_args):
+        raise gemma_answer.GemmaKeyRejectedError("Google heeft GEMINI_API_KEY afgewezen.")
+
+    def broken(*_args):
+        raise RuntimeError("openai down")
+
+    monkeypatch.delenv("QWEN_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "revoked")
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setattr(gemma_answer, "_generate_gemma", rejected)
+    monkeypatch.setattr(gemma_answer, "_generate_backup", broken)
+    monkeypatch.setattr(gemma_answer, "_model_problems", {})
+    with pytest.raises(gemma_answer.GemmaKeyRejectedError):
+        gemma_answer._generate("vraag")
+    assert gemma_answer.model_problems() == {"gemma": "GemmaKeyRejectedError", "backup": "RuntimeError"}
+
+    async def failing(_question):
+        raise gemma_answer.GemmaKeyRejectedError("Google heeft GEMINI_API_KEY afgewezen.")
+
+    monkeypatch.setattr(energy_voice_app, "answer_energy_question", lambda *_: failing(None))
+    with pytest.raises(energy_voice_app.HTTPException) as raised:
+        import asyncio
+        asyncio.run(energy_voice_app._hosted_answer("Waarom verschilt mijn voorschot?"))
+    assert raised.value.detail == energy_voice_app.VISITOR_ERROR
+    assert "GEMINI" not in raised.value.detail
+    health = TestClient(energy_voice_app.api_app).get("/api/health").json()
+    assert health["answer_model_problems"]["gemma"] == "GemmaKeyRejectedError"
+
+    monkeypatch.setattr(gemma_answer, "_generate_backup", lambda prompt, system: "ok")
+    assert gemma_answer._generate("vraag") == "ok"
+    assert "backup" not in gemma_answer.model_problems()

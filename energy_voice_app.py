@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import html# used to
 import json
+import logging
 import os# used to load the environment variables
 import re# used to recognize electricity price questions
 import secrets
@@ -51,6 +52,7 @@ from luminus_harness.knowledge import (
 )
 from luminus_harness.gemma_answer import (
     answer_model_name,
+    model_problems,
     GemmaAPIError,
     answer_energy_question,
     answer_small_talk,
@@ -110,6 +112,9 @@ except ImportError: # used when the app is not deployed to spaces
 
 
 REPO_ROOT = Path(__file__).resolve().parent# used to find the root directory
+logger = logging.getLogger(__name__)
+# What a visitor reads when no answer model can answer; the reason is in the Space log and /api/health.
+VISITOR_ERROR = "Karen kan deze vraag even niet beantwoorden. Probeer het straks opnieuw."
 load_dotenv(REPO_ROOT / ".env")# used to load environment variables
 set_tracing_disabled(True)# used to disable tracing
 KNOWLEDGE_PDF = REPO_ROOT / "energie_agent_kennisbasis_luminus_elegant_eneco.pdf"# used to load the knowledge base
@@ -365,8 +370,9 @@ async def answer_text_turn(question: str | None, state: dict[str, Any] | None):
             {"role": "assistant", "content": answer},
         ])
         return session["messages"], status_html, _render_evidence_sources(result.get("sources", []), result.get("suggested_sources", [])), session
-    except GemmaAPIError as error:
-        return session["messages"], _status("Karen kon niet antwoorden", str(error)), INITIAL_RESULTS, session
+    except GemmaAPIError:
+        logger.exception("Karen could not answer")
+        return session["messages"], _status("Karen kon niet antwoorden", VISITOR_ERROR), INITIAL_RESULTS, session
     except Exception:
         return session["messages"], _status("Karen kon niet antwoorden", "Er ging iets mis; probeer het opnieuw."), INITIAL_RESULTS, session
 
@@ -570,11 +576,12 @@ async def answer_voice_turn(audio: tuple[int, np.ndarray] | None, state: dict[st
             session["messages"], gr.skip(), _status("Klaar", detail),
             _render_results(workflow.source_urls, workflow.live_source_message, workflow.source_evidence), session,
         )
-    except Exception as error:# used to handle exceptions
+    except Exception:# used to handle exceptions
+        logger.exception("Karen could not answer")
         yield (
             session["messages"],
             gr.skip(),
-            _status("Karen kon niet antwoorden", str(error)),
+            _status("Karen kon niet antwoorden", VISITOR_ERROR),
             _render_results(),
             session,#
         )
@@ -853,12 +860,15 @@ def _store_upload_session(chunks: list[KnowledgeChunk], analysis: dict[str, Any]
 
 
 @api_app.get("/api/health")
-async def api_health() -> dict[str, str]:
-    return {
+async def api_health() -> dict[str, Any]:
+    health: dict[str, Any] = {
         "status": "ok",
         "answer_model": answer_model_name(),
         "uploaded_pdf_processing": "masked-model" if model_enabled() else "local-only",
     }
+    if problems := model_problems():
+        health["answer_model_problems"] = problems
+    return health
 
 
 @api_app.get("/api/today")
@@ -1257,7 +1267,9 @@ async def _hosted_answer(question: str) -> dict[str, Any]:
         result = await answer_energy_question(question, BASE_KNOWLEDGE)
         return _with_petra_speech({**result, "processing": result.get("processing", "hosted-public-knowledge")})
     except GemmaAPIError as error:
-        raise HTTPException(status_code=503, detail=str(error)) from error
+        # Keys, model names and providers stay in the Space log; the visitor gets one friendly line.
+        logger.exception("Karen could not answer")
+        raise HTTPException(status_code=503, detail=VISITOR_ERROR) from error
 
 
 @api_app.post("/api/feedback")

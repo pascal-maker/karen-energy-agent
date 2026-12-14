@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import json
+import logging
 import os
 import re
 import time
@@ -32,6 +33,34 @@ class GemmaUnavailableError(GemmaAPIError):
 
 class GemmaKeyRejectedError(GemmaUnavailableError):
     """Google refused GEMINI_API_KEY; the backup model may answer until the key is fixed."""
+
+
+logger = logging.getLogger(__name__)
+# Why each answer model last failed ("qwen", "gemma", "backup"), for /api/health and the Space log. Only a short
+# reason (an HTTP status or error type), never a key; a model drops out of it once it answers again.
+_model_problems: dict[str, str] = {}
+
+
+def model_problems() -> dict[str, str]:
+    return dict(_model_problems)
+
+
+def _short_reason(error: BaseException) -> str:
+    for current in (error, error.__cause__):
+        code = getattr(current, "status_code", None) or getattr(current, "code", None)
+        if isinstance(code, int):
+            return f"{type(current).__name__} (HTTP {code})"
+    return type(error.__cause__ or error).__name__
+
+
+def _note_problem(model: str, error: BaseException) -> None:
+    _model_problems[model] = _short_reason(error)
+    logger.warning("Answer model %s failed: %s", model, error, exc_info=error)
+
+
+def _answered(model: str, text: str) -> str:
+    _model_problems.pop(model, None)
+    return text
 
 
 # Set by the streaming endpoint: receives the final answer's text piece by piece.
@@ -769,8 +798,9 @@ def _generate(prompt: str, system_instruction: str = _SYSTEM_INSTRUCTION, on_del
 def _generate_with_fallback(prompt: str, system_instruction: str, on_delta: Callable[[str], None] | None) -> str:
     if os.getenv("QWEN_API_KEY", "").strip():
         try:
-            return _generate_qwen(prompt, system_instruction, on_delta)
-        except GemmaUnavailableError:
+            return _answered("qwen", _generate_qwen(prompt, system_instruction, on_delta))
+        except GemmaUnavailableError as error:
+            _note_problem("qwen", error)
             # Qwen is busy, unreachable or refused its key: the models below answer as before.
             if not any(os.getenv(name, "").strip() for name in ("GEMINI_API_KEY", "OPENAI_API_KEY")):
                 raise
@@ -780,20 +810,23 @@ def _generate_with_fallback(prompt: str, system_instruction: str, on_delta: Call
 def _generate_without_qwen(prompt: str, system_instruction: str, on_delta: Callable[[str], None] | None) -> str:
     if not os.getenv("GEMINI_API_KEY", "").strip() and os.getenv("OPENAI_API_KEY", "").strip():
         try:
-            text = _generate_backup(prompt, system_instruction)
+            text = _answered("backup", _generate_backup(prompt, system_instruction))
         except Exception as error:
+            _note_problem("backup", error)
             raise GemmaUnavailableError("Het taalmodel is nu niet bereikbaar.") from error
         if on_delta:
             on_delta(text)
         return text
     try:
-        return _generate_gemma(prompt, system_instruction, on_delta)
+        return _answered("gemma", _generate_gemma(prompt, system_instruction, on_delta))
     except GemmaUnavailableError as error:
+        _note_problem("gemma", error)
         if not os.getenv("OPENAI_API_KEY", "").strip():
             raise
         try:
-            text = _generate_backup(prompt, system_instruction)
-        except Exception:
+            text = _answered("backup", _generate_backup(prompt, system_instruction))
+        except Exception as backup_error:
+            _note_problem("backup", backup_error)
             raise error from None
         if on_delta:
             on_delta(text)
