@@ -363,11 +363,11 @@ def market_price_reply(data: dict[str, Any], lang: str = "nl", region: str = "fl
         for card in fixed_cards:
             lines.append(f"• {card_label(card)}: {_cents(kwh_price(card) * 100, lang)} {unit}")
 
-    market_source = next(iter(data.get("sources") or []), {})
+    market_source = _market_source(data)
     sources = [{
-        "title": market_source.get("title", "Energy-Charts (Fraunhofer ISE) · day-ahead BE"),
+        "title": market_source["title"],
         "detail": f"Day-ahead {day.get('date', '')} · CC BY 4.0",
-        "url": market_source.get("url", "https://www.energy-charts.info/charts/price_spot_market/chart.htm?l=nl&c=BE"),
+        "url": market_source["url"],
         "excerpt": f"Gemiddeld {day['avg']} EUR/MWh, min {day['min']}, max {day['max']}.",
     }]
     sources += _card_sources(suppliers + fixed_cards, contracts)
@@ -597,6 +597,15 @@ async def answer_offer_comparison(question: str) -> dict[str, Any] | None:
     }
 
 
+def _market_source(data: dict[str, Any]) -> dict[str, str]:
+    """Where the day-ahead prices come from: the first source in market.json, else Energy-Charts."""
+    source = next(iter(data.get("sources") or []), {})
+    return {
+        "title": source.get("title", "Energy-Charts (Fraunhofer ISE) · day-ahead BE"),
+        "url": source.get("url", "https://www.energy-charts.info/charts/price_spot_market/chart.htm?l=nl&c=BE"),
+    }
+
+
 def today_summary(data: dict[str, Any], now: datetime | None = None) -> dict[str, Any] | None:
     """The wholesale price this hour and today's cheapest hours, for Karen's greeting."""
     now = now or datetime.now(BRUSSELS)
@@ -610,7 +619,10 @@ def today_summary(data: dict[str, Any], now: datetime | None = None) -> dict[str
     if current is None:
         return None
     later = sorted((h for h in day.get("cheapest_hours") or [] if isinstance(h, int) and h >= now.hour))
-    return {"date": today, "hour": now.hour, "now_cents": current, "cheapest_hour": later[0] if later else None}
+    return {
+        "date": today, "hour": now.hour, "now_cents": current, "cheapest_hour": later[0] if later else None,
+        "source": _market_source(data),
+    }
 
 
 # A price question about one named supplier: that supplier's own verified tariff cards.

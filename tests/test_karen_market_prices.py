@@ -269,7 +269,10 @@ def test_today_summary_gives_this_hours_price_and_the_next_cheap_hour():
     points = [[f"{hour:02d}:{minute:02d}", 80.0 + hour] for hour in range(24) for minute in (0, 15, 30, 45)]
     data = market(points=points, cheapest_hours=[3, 14, 15])
     now = datetime.fromisoformat(f"{TODAY}T09:20:00").replace(tzinfo=market_prices.BRUSSELS)
-    assert market_prices.today_summary(data, now) == {"date": TODAY, "hour": 9, "now_cents": 8.9, "cheapest_hour": 14}
+    assert market_prices.today_summary(data, now) == {
+        "date": TODAY, "hour": 9, "now_cents": 8.9, "cheapest_hour": 14,
+        "source": {"title": "Energy-Charts (Fraunhofer ISE) · day-ahead BE", "url": "https://www.energy-charts.info/"},
+    }
     late = now.replace(hour=20)
     assert market_prices.today_summary(data, late)["cheapest_hour"] is None
     assert market_prices.today_summary(market(), now) is None, "No quarter-hour points, no price to show"
