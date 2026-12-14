@@ -210,7 +210,7 @@ const demoReply: Reply = {
     ],
 }
 
-type Today = { hour: number; now_cents: number; cheapest_hour: number | null }
+type Today = { hour: number; now_cents: number; cheapest_hour: number | null; source?: { title: string; url: string } }
 const formatCents = (cents: number) => cents.toLocaleString("nl-BE", { maximumFractionDigits: 1 })
 const DEMO_QUESTION = "Waarom verschilt mijn voorschot van mijn jaarafrekening?"
 // Speech follows the browser's languages: Dutch whenever it is listed, else French or English, else Dutch.
@@ -279,6 +279,8 @@ const css = `
   .ea-hello-bubble p { margin:6px 0 0; color:#4f6156; }
   .ea h1 { margin:0; font-size:20px; line-height:1.25; letter-spacing:-.02em; }
   .ea-today { padding-top:8px; border-top:1px solid #eef2ec; color:#234f38!important; }
+  .ea-today-source { margin-top:4px; color:#7d8b82!important; font-size:11px; }
+  .ea-today-source a { color:inherit; }
   .ea-chips { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px 56px; }
   .ea-chips-follow { margin:12px 0 0; }
   .ea-chip { min-height:38px; padding:8px 12px; border:1px solid #d6e3d4; border-radius:999px; color:#234f38; background:#fff; font:inherit; font-size:13px; text-align:left; cursor:pointer; }
@@ -1051,7 +1053,7 @@ export default function EnergyAgentConversation({
                         <div className="ea-hello-bubble">
                             <h1>Hoi, ik ben Karen.</h1>
                             <p>Vraag me alles over je energiefactuur, je contract of de prijzen. Ik toon je altijd waar mijn antwoord vandaan komt.</p>
-                            {today && <p className="ea-today">Stroom op de groothandelsmarkt kost nu <b>{formatCents(today.now_cents)} cent/kWh</b>{today.cheapest_hour !== null && today.cheapest_hour !== today.hour ? `, het goedkoopst vandaag om ${today.cheapest_hour}u.` : "."}</p>}
+                            {today && <p className="ea-today">Stroom op de groothandelsmarkt kost nu <b>{formatCents(today.now_cents)} cent/kWh</b>{today.cheapest_hour !== null && today.cheapest_hour !== today.hour ? `, het goedkoopst vandaag om ${today.cheapest_hour}u.` : "."}{today.source && <span className="ea-today-source" style={{ display: "block" }}>Bron: <a href={today.source.url} target="_blank" rel="noopener noreferrer">{today.source.title}</a> · uurprijs van {today.hour}u</span>}</p>}
                         </div>
                     </div>}
                     {!asked && !turns.length && <div className="ea-chips">
