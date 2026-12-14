@@ -410,6 +410,8 @@ class InvoiceSession:
             # "(incl. BTW)" is the basis of its amount: it does not answer "hoeveel btw betaal ik?".
             if relation(question) is not None and relation(question) in {_FACT_RELATIONS.get(key) for key in fact_answer.get("fact_keys", [])}:
                 return None  # the fact read for exactly this relation ("vervaldatum": the due date, also a debit date)
+            if _ONE_LINE_FACTS & set(fact_answer.get("fact_keys", [])):
+                return None  # the new advance or the injection: one line on the bill, asked for in so many words
             fields = self._fact_fields(fact_answer)
             labels = " ".join(_field_label(column, cell) for _, column, cell in fields)
             covered = _covered(wanted, _without_vat_basis(fact_answer["answer"] + " " + labels))
@@ -604,6 +606,8 @@ _OTHER_COMPANIES = frozenset("luminus engie fluvius eneco totalenergies mega bol
 _KIND_NAMES = {"billing": "facturatieadres", "delivery": "leveringsadres", "unknown": "adres"}
 _MUST_HOLD = ("price_per_kwh", "duration")
 _FACT_RELATIONS = {"due_date": "due_date", "billing_period": "billing_period"}
+# Facts only a question about that very line reaches ("wat wordt mijn voorschot", "hoeveel heb ik geïnjecteerd").
+_ONE_LINE_FACTS = {"new_advance", "injection"}
 _RELATION_NAMES = {
     "notice": "opzegtermijn", "contract_term": "contractduur", "due_date": "vervaldatum", "invoice_date": "factuurdatum",
     "supply_start": "startdatum van de levering", "billing_period": "factuurperiode",

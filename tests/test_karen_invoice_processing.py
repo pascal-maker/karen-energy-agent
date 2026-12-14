@@ -256,7 +256,7 @@ def test_luminus_layout_reads_balance_totals_and_consumption_not_meter_readings(
     )
     assert ask("Wat wordt mijn nieuwe voorschot?") == (
         "Je nieuwe voorschot volgens deze factuur: elektriciteit € 108,00 tweemaandelijks (was € 100,00); "
-        "gas € 68,00 tweemaandelijks (was € 70,00) (PDF-pagina 1)."
+        "gas € 68,00 tweemaandelijks (was € 70,00) (PDF-pagina 1). Samen is dat € 176,00 tweemaandelijks."
     )
     assert ask("Hoeveel voorschotten zijn aangerekend?").startswith("Volgens deze factuur zijn er € 1.002,00")
     assert ask("Wat is mijn gasverbruik?") == "Je gasverbruik op deze factuur is 559 kWh (PDF-pagina 1)."
