@@ -136,3 +136,54 @@ def test_a_payment_question_about_something_else_leaves_the_payer_answer_alone()
 def test_a_payer_question_naming_the_bill_stays_with_the_bill(question):
     reply = _ask(ADVANCE, question)
     assert reply.get("found", True) and "€ 179,00 verschuldigd aan Kanaal Energie" in reply["answer"]
+
+
+def _first_answer(name: str) -> str:
+    chunks = load_pdf_chunks_from_bytes((FIXTURES / name).read_bytes(), source=name)
+    return analyze_invoice_chunks(chunks)["answer"]
+
+
+def test_first_analysis_shows_the_new_advance_and_due_date_without_internal_wording():
+    """Live test 2026-12-14: the new advance and the due date were read but never shown at upload."""
+    first = _first_answer("13-nl-jaarafrekening-nieuw-voorschot-tabel.pdf")
+    assert first.startswith("Dit staat op je factuur:") and "backend" not in first
+    assert "Nieuw voorschot: elektriciteit € 95,00 maandelijks; gas € 120,00 maandelijks (samen € 215,00 maandelijks)" in first
+    assert "Betalen vóór: 28/10/2026" in first
+    assert "Nieuw voorschot: € 105,00 maandelijks" in _first_answer("01-nl-afrekening-gegroepeerd.pdf")
+    assert "Betalen vóór: 12/12/2026 (PDF-pagina 2)" in _first_answer("20-nl-metertabel-twee-paginas.pdf")
+
+
+def test_the_balance_warning_only_when_the_bill_states_no_matching_balance():
+    assert "bevestigt niet" not in _first_answer("01-nl-afrekening-gegroepeerd.pdf")
+    assert "bevestigt niet op zichzelf" in _first_answer("04-nl-geen-vermeld-saldo.pdf")
+
+
+@pytest.mark.parametrize("name, supplier", [
+    ("08-fr-b2b-annuelle.pdf", "Canal Energie Entreprises"), ("10-beeldmodel-testfactuur-ocr.pdf", "Kanaal Energie"),
+])
+def test_supplier_from_the_letterhead_when_no_label(name, supplier):
+    assert f"Leverancier: {supplier} (PDF-pagina 1)" in _first_answer(name)
+
+
+def _session_answer(name: str, question: str) -> str:
+    from luminus_harness.invoice_session import open_invoice_session
+
+    return open_invoice_session((FIXTURES / name).read_bytes(), name).ask(question)["answer"]
+
+
+@pytest.mark.parametrize("question", ["wat wordt mijn nieuw voorschot?", "hoeveel wordt mijn voorschot", "wat moet ik voortaan per maand betalen?"])
+def test_new_advance_follow_up_gives_the_total(question):
+    answer = _session_answer("13-nl-jaarafrekening-nieuw-voorschot-tabel.pdf", question)
+    assert "elektriciteit € 95,00 maandelijks" in answer and "Samen is dat € 215,00 maandelijks." in answer
+
+
+@pytest.mark.parametrize("question", ["hoeveel heb ik geïnjecteerd?", "hoeveel kWh heb ik teruggeleverd?", "hoeveel krijg ik voor mijn injectie?"])
+def test_injection_is_read_from_the_bill(question):
+    answer = _session_answer("16-nl-prosument-injectie.pdf", question)
+    assert "2.100 kWh op het net" in answer and "€ 84,00 terugleveringsvergoeding" in answer
+
+
+@pytest.mark.parametrize("question", ["hoeveel kWh gas?", "wat is mijn gasverbruik?"])
+def test_gas_in_m3_also_gives_the_kwh_the_bill_states(question):
+    answer = _session_answer("15-nl-jaarafrekening-gas-m3.pdf", question)
+    assert answer == "Je gasverbruik op deze factuur is 1.150 m³, omgerekend 12.190 kWh (PDF-pagina 1)."

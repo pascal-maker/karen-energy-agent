@@ -104,6 +104,16 @@ CUSTOMER_RE = re.compile(
 _LABEL_VALUE = r"\s*:\s*([A-ZÀ-Ý][\w+.'&-]*(?:\s+(?!\w+\s*:)" + _NOT_A_STREET + r"[A-ZÀ-Ý0-9][\w+.'&-]*){0,3})"
 CUSTOMER_LABEL_RE = re.compile(r"\b(?:Klant|Klantnaam|Naam klant|Client|Nom)" + _LABEL_VALUE)
 SUPPLIER_LABEL_RE = re.compile(r"\b(?:Leverancier|Energieleverancier|Fournisseur)" + _LABEL_VALUE)
+# No supplier label: a capitalised name ending in "Energie"/"Energy" on page 1, as in a letterhead
+# ("Canal Energie Entreprises", "Kanaal Energie"); "duurzame energie" is no name.
+SUPPLIER_NAME_RE = re.compile(r"\b((?:[A-Z][\w+'-]*\s+)+Energ(?:ie|y)(?:\s+Entreprises)?)\b")
+# "Injectie op het net 2.100 kWh (terugleveringsvergoeding - € 84,00)": what solar panels put on the grid.
+INJECTION_RE = re.compile(
+    r"(?i)\b(?:injectie|teruglevering|injection)\b[^\d€]{0,30}(\d{1,3}(?:\.\d{3})+|\d+)\s*kwh"
+    r"(?:[^€\d]{0,45}€\s*((?:\d{1,3}(?:[ .]\d{3})+|\d+),\d{2}))?"
+)
+# "Gasverbruik: 1.150 m³ (omgerekend 12.190 kWh)": the kWh a bill in m³ also states.
+GAS_CONVERTED_RE = re.compile(r"(?i)^[^\d]{0,30}(\d{1,3}(?:\.\d{3})+|\d+)\s*kwh")
 
 AMOUNT_LABELS: dict[str, tuple[str, ...]] = {
     "amount_due": (
@@ -311,7 +321,20 @@ def _find_gas(chunks: list[KnowledgeChunk]) -> dict[str, Any] | None:
                     continue
                 fact = _fact(_decimal_value(match.group(1)), chunk, chunk.text[max(0, match.start() - 30):match.end() + 10])
                 fact["unit"] = (match.group(2) if pattern is GAS_CONSUMPTION_RE else "kwh").lower()
+                converted = GAS_CONVERTED_RE.search(chunk.text[match.end():match.end() + 60]) if fact["unit"] != "kwh" else None
+                if converted:
+                    fact["kwh"] = _decimal_value(converted.group(1))
                 return fact
+    return None
+
+
+def _find_injection(chunks: list[KnowledgeChunk]) -> dict[str, Any] | None:
+    for chunk in chunks:
+        match = INJECTION_RE.search(chunk.text)
+        if match:
+            fact = _fact(_decimal_value(match.group(1)), chunk, match.group(0), match.group(0))
+            fact["compensation"] = _decimal_value(match.group(2)) if match.group(2) else None
+            return fact
     return None
 
 
@@ -398,6 +421,7 @@ def _analyze(chunks: list[KnowledgeChunk], model_facts: dict[str, dict[str, Any]
         "gas_kwh": _find_gas(ordered),
         "new_advance": _find_new_advance(ordered),
         "due_date": _find_pattern(ordered, DUE_DATE_RE),
+        "injection": _find_injection(ordered),
         "invoice_type": None,
         "advance_lines": None,
     }
@@ -442,6 +466,12 @@ def _analyze(chunks: list[KnowledgeChunk], model_facts: dict[str, dict[str, Any]
             name = supplier.group(1).rstrip(".,;")
             facts["supplier"] = _fact(name if supplier.re is SUPPLIER_LABEL_RE else name.title(), chunk, supplier.group(0))
             break
+    if facts["supplier"] is None:
+        for chunk in ordered:
+            letterhead = SUPPLIER_NAME_RE.search(chunk.text) if chunk.page == ordered[0].page else None
+            if letterhead:
+                facts["supplier"] = _fact(letterhead.group(1), chunk, letterhead.group(0))
+                break
     facts["electricity_kwh"] = (
         _find_electricity_table(ordered) or _find_french_meter_rows(ordered) or _find_electricity_rows(ordered)
         or _find_consumption(ordered)
@@ -487,6 +517,8 @@ def _analyze(chunks: list[KnowledgeChunk], model_facts: dict[str, dict[str, Any]
         ),
         "total_energy_cost": "Totale energiekosten",
         "advances_paid": "Voorschotten aangerekend",
+        **({"new_advance": "Nieuw voorschot"} if facts["new_advance"] else {}),
+        **({"due_date": "Betalen vóór"} if facts["due_date"] else {}),
         "calculated_difference": (
             "Rekenverschil"
             if facts["calculated_difference"] is None
@@ -498,7 +530,7 @@ def _analyze(chunks: list[KnowledgeChunk], model_facts: dict[str, dict[str, Any]
             else "Rekenverschil (kosten en voorschotten gelijk)"
         ),
     }
-    lines = ["Dit kon ik op Karen’s backend uit de PDF halen:"]
+    lines = ["Dit staat op je factuur:"]
     sources: list[dict[str, str]] = []
     seen: set[tuple[str, int, str]] = set()
     for key, label in labels.items():
@@ -507,7 +539,11 @@ def _analyze(chunks: list[KnowledgeChunk], model_facts: dict[str, dict[str, Any]
             lines.append(f"- {label}: niet betrouwbaar gevonden.")
             continue
         value = item["value"]
-        if key in ("calculated_difference", "amount_due"):
+        if key in ("new_advance", "due_date"):
+            value = _overview_value(key, item)
+            if key == "new_advance" and _advance_total(item["value"]):
+                value += f" (samen {_advance_total(item['value'])})"
+        elif key in ("calculated_difference", "amount_due"):
             if value < 0:
                 value = -value
             value = _format_decimal(value)
@@ -527,7 +563,8 @@ def _analyze(chunks: list[KnowledgeChunk], model_facts: dict[str, dict[str, Any]
             })
     if not total or not advances:
         lines.append("Ik bereken geen verschil zonder zowel herkenbare totale kosten als voorschotten.")
-    else:
+    elif not facts["amount_due"] or facts["amount_due"]["value"] != facts["calculated_difference"]["value"]:
+        # Only when the bill states no balance, or another one: a stated balance that matches needs no warning.
         lines.append("Dit rekenverschil tussen deze twee bedragen bevestigt niet op zichzelf het uiteindelijke afrekensaldo.")
     return {"answer": "\n".join(lines), "facts": facts, "sources": sources}
 
@@ -664,7 +701,11 @@ def _advance_bill_summary(facts: dict[str, Any], text: str) -> str:
 # Follow-up questions about a fact read at upload; checked in this order, so "welke voorschotten
 # heb ik betaald" is about advances and not about the amount still to pay.
 FACT_QUESTIONS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("new_advance", re.compile(r"(?i)\b(?:nieuwe?|volgende|toekomstige?)\s+voorschot|voorschot\w*\s+(?:wordt|worden|zal|gaat)|voorschot\w*\s+(?:nu|straks|vanaf)")),
+    ("new_advance", re.compile(
+        r"(?i)\b(?:nieuwe?|volgende|toekomstige?)\s+voorschot|voorschot\w*\s+(?:wordt|worden|zal|gaat)|voorschot\w*\s+(?:nu|straks|vanaf)"
+        r"|\b(?:wordt|worden)\s+(?:mijn|de|het|onze?)\s+voorschot|\bvoortaan\b"
+    )),
+    ("injection", re.compile(r"(?i)\b(?:geïnjecteerd|geinjecteerd|injecte\w*|injectie|teruggeleverd|terugleve\w*|zonnepan\w*)")),
     ("advances_paid", re.compile(r"(?i)\bvoorschot")),
     ("due_date", re.compile(r"(?i)\b(?:wanneer|tegen\s+wanneer|vervaldatum|vervaldag|uiterlijk|tot\s+welke\s+datum)\b.*\bbetal|\bvervaldatum|\bvervaldag|\btegen\s+wanneer\b.*\brekening")),
     ("amount_due", re.compile(r"(?i)\b(?:betalen|betaal\b|factuurbedrag|saldo|openstaand|tegoed|terug\s*(?:krijg|betaal)|krijg\s+ik\s+(?:\w+\s+)?(?:geld\s+)?terug)")),
@@ -703,6 +744,7 @@ FACT_NAMES = {
     "customer": "de naam van de klant",
     "gas_kwh": "je gasverbruik",
     "new_advance": "je nieuwe voorschot",
+    "injection": "hoeveel stroom je op het net zette",
     "due_date": "de datum waarop je moet betalen",
 }
 
@@ -720,14 +762,20 @@ def _fact_sentence(key: str, fact: dict[str, Any]) -> str:
         return f"Volgens deze factuur moet je nog {_format_decimal(value)} betalen (PDF-pagina {page})."
     if key == "gas_kwh":
         unit = "m³" if fact.get("unit") in ("m3", "m³") else "kWh"
-        return f"Je gasverbruik op deze factuur is {value} {unit} (PDF-pagina {page})."
+        converted = f", omgerekend {_format_number(fact['kwh'])} kWh" if fact.get("kwh") is not None else ""
+        return f"Je gasverbruik op deze factuur is {_format_number(value)} {unit}{converted} (PDF-pagina {page})."
+    if key == "injection":
+        paid = f" Daarvoor krijg je {_format_decimal(fact['compensation'])} terugleveringsvergoeding." if fact.get("compensation") is not None else ""
+        return f"Volgens deze factuur zette je {_format_number(value)} kWh op het net (PDF-pagina {page}).{paid}"
     if key == "new_advance":
         rows = "; ".join(
             " ".join(part for part in (row["energy"], _format_decimal(row["new"]), row["frequency"]) if part)
             + (f" (was {_format_decimal(row['old'])})" if row["old"] is not None else "")
             for row in value
         )
-        return f"Je nieuwe voorschot volgens deze factuur: {rows} (PDF-pagina {page})."
+        total = _advance_total(value)
+        together = f" Samen is dat {total}." if total else ""
+        return f"Je nieuwe voorschot volgens deze factuur: {rows} (PDF-pagina {page}).{together}"
     if key == "total_energy_cost":
         return f"De totale energiekosten op deze factuur zijn {_format_decimal(value)} (PDF-pagina {page})."
     if key == "electricity_kwh":
@@ -745,6 +793,19 @@ def _fact_sentence(key: str, fact: dict[str, Any]) -> str:
     if key == "customer":
         return f"Deze factuur staat op naam van {value} (PDF-pagina {page})."
     return f"Deze factuur is van {value} (PDF-pagina {page})."
+
+
+def _format_number(value: Any) -> str:
+    """12190 -> '12.190', the way the bill writes it."""
+    return f"{value:,}".replace(",", ".") if isinstance(value, Decimal) and value == value.to_integral_value() else str(value)
+
+
+def _advance_total(rows: list[dict[str, Any]]) -> str:
+    """'€ 215,00 maandelijks' for a new advance per energy with one frequency; '' for a single amount."""
+    if len(rows) < 2 or None in (row["new"] for row in rows) or len({row["frequency"] for row in rows}) != 1:
+        return ""
+    frequency = rows[0]["frequency"]
+    return f"{_format_decimal(sum(row['new'] for row in rows))}" + (f" {frequency}" if frequency else "")
 
 
 def _overview_value(key: str, fact: dict[str, Any]) -> str:
