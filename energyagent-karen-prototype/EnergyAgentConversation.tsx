@@ -20,29 +20,20 @@ type SpeechWindow = Window & { SpeechRecognition?: new () => SpeechRecognizer; w
 type Source = { title: string; detail?: string; url?: string; excerpt?: string }
 type Reply = { answer: string; sources?: Source[]; suggested_sources?: Source[]; petra_speech_token?: string; feedback_token?: string; processing?: string; live_source_status?: "checked" | "failed" | "not-needed"; comparison_status?: string; visual?: PriceVisual; suggestions?: string[] }
 
-// What Karen does while she answers, shown in the chat as she works.
+// What Karen did for the answer: her searches and the pages she read. The router's internal route stays out of view.
 const stepSummary = (steps: Step[]) => {
-    const route = steps.find((step) => step.kind === "route")
-    const jev = route && route.kind === "route" ? `Jev: ${ROUTE_LABELS[route.choice] || route.choice} ${percent(route.probabilities?.[route.choice] ?? route.confidence)}` : ""
     const searches = steps.filter((step) => step.kind === "search").length
-    if (!searches) return `${jev}.`
+    if (!searches) return ""
     const pages = steps.reduce((total, step) => total + (step.kind === "read" ? step.pages.length : 0), 0)
     const failed = steps.some((step) => step.kind === "search_error")
     const read = pages === 0 ? (failed ? "de zoekdienst gaf een fout" : "vond geen bruikbare pagina") : `las ${pages === 1 ? "één pagina" : `${pages} pagina's`}`
-    const search = `Karen zocht ${searches === 1 ? "één keer" : `${searches} keer`} en ${read}.`
-    return jev ? `${jev} · ${search}` : search
+    return `Karen zocht ${searches === 1 ? "één keer" : `${searches} keer`} en ${read}.`
 }
 type Step =
     | { kind: "route"; choice: string; confidence: number; probabilities: Record<string, number>; used: boolean }
     | { kind: "search"; sites: string[] }
     | { kind: "read"; pages: { title: string; url: string }[] }
     | { kind: "search_error"; message: string }
-// Jev's routes, in the words a visitor reads.
-const ROUTE_LABELS: Record<string, string> = {
-    price: "Prijsvraag", compare: "Aanbiedingen vergelijken", contract_advice: "Vast of variabel",
-    energy_other: "Energievraag", small_talk: "Praatje", off_topic: "Buiten energie",
-}
-const percent = (value: number) => `${Math.round(value * 100)}%`
 const siteList = (sites: string[]) => sites.length > 3 ? `${sites.slice(0, 3).join(", ")} en ${sites.length - 3} andere` : sites.join(", ")
 
 const hostOf = (url: string) => {
@@ -60,29 +51,18 @@ function KarenFlow({ steps, writing }: { steps: Step[]; writing: boolean }) {
     const pages = steps.flatMap((step) => step.kind === "read" ? step.pages : [])
     const readHosts = pages.map((page) => hostOf(page.url))
     const last = steps[steps.length - 1]
-    const route = steps.find((step) => step.kind === "route")
     const stage = writing ? 4 : pages.length ? 3 : sites.length ? 2 : 1
     const caption = writing
         ? "Schrijft het antwoord…"
         : last.kind === "search" ? `Zoekt op ${siteList(last.sites)}…`
         : last.kind === "read" ? `Leest ${last.pages.map((page) => page.title).join(", ")}`
         : last.kind === "search_error" ? "Zoeken lukt nu niet · Karen probeert verder"
-        : last.used ? `Jev herkent: ${ROUTE_LABELS[last.choice] || last.choice}` : "Jev twijfelt · Karen kiest zelf de route"
-    const ranked = route && route.kind === "route"
-        ? Object.entries(route.probabilities).sort((a, b) => b[1] - a[1]).slice(0, 3)
-        : []
+        : "Karen bekijkt je vraag…"
     return <div className="ea-flow" role="status" aria-label="Wat Karen doet">
         <ol className="ea-flow-stages">
             {["Vraag", "Begrijpen", "Zoeken", "Lezen", "Antwoord"].map((label, index) => <li key={label} data-state={index < stage ? "done" : index === stage ? "active" : "todo"}>{label}</li>)}
         </ol>
         <p className="ea-flow-caption">{caption}</p>
-        {ranked.length > 0 && route && route.kind === "route" && <div className="ea-jev" aria-label="Kansen volgens Jev">
-            {ranked.map(([name, value]) => <div className="ea-jev-row" key={name} data-chosen={name === route.choice && route.used}>
-                <span>{ROUTE_LABELS[name] || name}</span>
-                <span className="ea-jev-bar"><span style={{ width: percent(value) }} /></span>
-                <span>{percent(value)}</span>
-            </div>)}
-        </div>}
         <div className="ea-flow-sites">
             {sites.map((site) => <span key={site} className="ea-site" data-read={readHosts.some((host) => host === site || host.endsWith(`.${site}`))}>{site}</span>)}
         </div>
@@ -377,19 +357,11 @@ const css = `
   .ea-site { padding:3px 9px; border:1px solid #dfe7de; border-radius:999px; color:#7d8b82; background:white; font-size:11px; animation:ea-pop .3s ease-out both; transition:all .3s; }
   .ea-site[data-read="true"] { border-color:#55a573; color:#234f38; background:#eef6ef; }
   .ea-page { max-width:100%; padding:6px 10px; border-radius:10px; color:#234f38; background:#e6f1e7; font-size:11px; font-weight:600; text-decoration:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; animation:ea-pop .35s ease-out both; }
-  .ea-jev { display:grid; gap:5px; max-width:340px; margin:0 auto 10px; }
-  .ea-jev-row { display:grid; grid-template-columns:minmax(0,9em) 1fr 3.2em; gap:8px; align-items:center; color:#7d8b82; font-size:11px; }
-  .ea-jev-row span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .ea-jev-row span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
-  .ea-jev-row[data-chosen="true"] { color:#234f38; font-weight:600; }
-  .ea-jev-bar { height:6px; border-radius:3px; background:#e4ebe3; overflow:hidden; }
-  .ea-jev-bar span { display:block; height:100%; border-radius:3px; background:#b9cdbd; animation:ea-grow .6s ease-out both; transform-origin:left; }
-  .ea-jev-row[data-chosen="true"] .ea-jev-bar span { background:#55a573; }
   @keyframes ea-grow { from { transform:scaleX(0); } to { transform:scaleX(1); } }
   .ea-flow-done { margin:-4px 0 12px; color:#8a978e; font-size:11px; }
   @keyframes ea-pop { from { opacity:0; transform:translateY(4px) scale(.96); } to { opacity:1; transform:none; } }
   @keyframes ea-ring { 0% { box-shadow:0 0 0 3px #f6f9f4, 0 0 0 3px #55a57366; } 100% { box-shadow:0 0 0 3px #f6f9f4, 0 0 0 11px #55a57300; } }
-  @media (prefers-reduced-motion: reduce) { .ea-jev-bar span, .ea-bar-track span, .ea-site, .ea-page, .ea-flow-stages li[data-state="active"]::before { animation:none; } }
+  @media (prefers-reduced-motion: reduce) { .ea-bar-track span, .ea-site, .ea-page, .ea-flow-stages li[data-state="active"]::before { animation:none; } }
   .ea-input:focus { border-color:#72a584; box-shadow:0 0 0 3px #72a58420; }
   .ea-button:hover { background:#173d29; }
   .ea-button:disabled { opacity:.55; cursor:wait; }
@@ -1053,7 +1025,7 @@ export default function EnergyAgentConversation({
                         <div className="ea-hello-bubble">
                             <h1>Hoi, ik ben Karen.</h1>
                             <p>Vraag me alles over je energiefactuur, je contract of de prijzen. Ik toon je altijd waar mijn antwoord vandaan komt.</p>
-                            {today && <p className="ea-today">Stroom op de groothandelsmarkt kost nu <b>{formatCents(today.now_cents)} cent/kWh</b>{today.cheapest_hour !== null && today.cheapest_hour !== today.hour ? `, het goedkoopst vandaag om ${today.cheapest_hour}u.` : "."}{today.source && <span className="ea-today-source" style={{ display: "block" }}>Bron: <a href={today.source.url} target="_blank" rel="noopener noreferrer">{today.source.title}</a> · uurprijs van {today.hour}u</span>}</p>}
+                            {today && <p className="ea-today">Stroom op de groothandelsmarkt kost dit uur ({today.hour}u–{(today.hour + 1) % 24}u) <b>{formatCents(today.now_cents)} cent/kWh</b>{today.cheapest_hour !== null && today.cheapest_hour !== today.hour ? `, het goedkoopst vandaag om ${today.cheapest_hour}u.` : "."}{today.source && <span className="ea-today-source" style={{ display: "block" }}>Bron: <a href={today.source.url} target="_blank" rel="noopener noreferrer">{today.source.title}</a> · prijs van dit uur, geen daggemiddelde</span>}</p>}
                         </div>
                     </div>}
                     {!asked && !turns.length && <div className="ea-chips">
@@ -1063,7 +1035,7 @@ export default function EnergyAgentConversation({
                     {asked && <div className="ea-question">{asked}</div>}
                     {busy && steps.length > 0 && <KarenFlow steps={steps} writing={Boolean(draft)} />}
                     {(busy || uploading || listening || transcribing) && !draft && !(busy && steps.length > 0) && <div className="ea-state"><span className="ea-dot" />{status}</div>}
-                    {!busy && steps.length > 0 && reply && <p className="ea-flow-done">{stepSummary(steps)}</p>}
+                    {!busy && reply && stepSummary(steps) && <p className="ea-flow-done">{stepSummary(steps)}</p>}
                     {busy && draft && <div className="ea-answer"><FormattedAnswer text={draft} /></div>}
                     {reply && <><div className="ea-answer">{reply.visual?.kind === "prices" && reply.visual.groups?.length ? <PriceChart visual={reply.visual} /> : <FormattedAnswer text={reply.answer} />}{reply.processing === "general-knowledge" && <p className="ea-tag">Algemene uitleg · geen bron gevonden</p>}
                         {(sources.length > 0 || Boolean(reply.suggested_sources?.length)) && <div className="ea-sources" id="ea-sources">
