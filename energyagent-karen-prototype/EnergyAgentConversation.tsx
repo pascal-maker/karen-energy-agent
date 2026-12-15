@@ -249,20 +249,20 @@ const css = `
   .ea-drop p { margin:0; display:grid; gap:6px; text-align:center; font-size:18px; font-weight:600; color:#234f38; }
   .ea-drop span { font-size:13px; font-weight:400; color:#56705f; }
   .ea { width:100%; height:100%; min-height:590px; display:flex; flex-direction:column; gap:14px; padding:18px; color:#1e2b23; background:#f6f7f3; font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif; }
-  .ea-top { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .ea-top { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; max-width:780px; margin:0 auto; }
   .ea-top .ea-brand { padding:0; border:0; }
   .ea-body { flex:1; min-height:0; display:flex; justify-content:center; }
   .ea-main { display:flex; flex-direction:column; width:100%; max-width:780px; min-height:0; }
-  .ea-hello { display:flex; align-items:flex-start; gap:12px; margin:24px 0 16px; }
-  .ea-hello-face { flex:none; width:44px; height:44px; box-sizing:border-box; padding:2px; border:2px solid #234f38; border-radius:50%; object-fit:cover; background:#fff; }
+  .ea-hello { margin:24px 0 16px; }
   .ea-hello-bubble { max-width:560px; padding:16px 18px; border:1px solid #e3ebe2; border-radius:4px 18px 18px; background:#fff; font-size:14px; line-height:1.55; }
   .ea-hello-bubble p { margin:6px 0 0; color:#4f6156; }
-  .ea h1 { margin:0; font-size:20px; line-height:1.25; letter-spacing:-.02em; }
+  .ea-hello-bubble p:first-child { margin-top:0; }
   .ea-today { padding-top:8px; border-top:1px solid #eef2ec; color:#234f38!important; }
   .ea-today-source { margin-top:4px; color:#7d8b82!important; font-size:11px; }
   .ea-today-source a { color:inherit; }
   .ea-chips { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px 56px; }
   .ea-chips-follow { margin:12px 0 0; }
+  .ea-chips-start { margin:0 0 10px; }
   .ea-chip { min-height:38px; padding:8px 12px; border:1px solid #d6e3d4; border-radius:999px; color:#234f38; background:#fff; font:inherit; font-size:13px; text-align:left; cursor:pointer; }
   .ea-chip:hover { background:#f2f7ef; }
   .ea-composer { padding:10px 0 4px; background:#f6f7f3; }
@@ -383,6 +383,12 @@ const css = `
     .ea-main { min-height:calc(100dvh - 63px); padding:0 16px; }
     .ea-hello { margin-top:16px; }
     .ea-chips { margin-left:0; }
+    /* One row that scrolls sideways, so a long question is never cut off by the input. */
+    .ea-chips-start { flex-wrap:nowrap; overflow-x:auto; margin:0 -16px 10px; padding:0 16px; scrollbar-width:none; }
+    .ea-chips-start::-webkit-scrollbar { display:none; }
+    .ea-chips-start .ea-chip { flex:none; white-space:nowrap; }
+    /* Leave the bottom right free for Framer's "Made in Framer" badge. */
+    .ea-privacy summary { padding-right:150px; min-height:44px; }
     .ea-chip { font-size:14px; }
     .ea-composer { position:sticky; bottom:0; z-index:2; margin:0 -16px; padding:10px 16px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid #edf0eb; background:#fff; }
     .ea-input { font-size:16px; }
@@ -1021,15 +1027,10 @@ export default function EnergyAgentConversation({
             <section className="ea-main">
                 <div className="ea-thread" aria-live="polite" ref={thread}>
                     {!asked && !turns.length && <div className="ea-hello">
-                        <img className="ea-hello-face" src={KAREN_MARK} alt="" />
                         <div className="ea-hello-bubble">
-                            <h1>Hoi, ik ben Karen.</h1>
                             <p>Vraag me alles over je energiefactuur, je contract of de prijzen. Ik toon je altijd waar mijn antwoord vandaan komt.</p>
                             {today && <p className="ea-today">Stroom op de groothandelsmarkt kost dit uur ({today.hour}u–{(today.hour + 1) % 24}u) <b>{formatCents(today.now_cents)} cent/kWh</b>{today.cheapest_hour !== null && today.cheapest_hour !== today.hour ? `, het goedkoopst vandaag om ${today.cheapest_hour}u.` : "."}{today.source && <span className="ea-today-source" style={{ display: "block" }}>Bron: <a href={today.source.url} target="_blank" rel="noopener noreferrer">{today.source.title}</a> · prijs van dit uur, geen daggemiddelde</span>}</p>}
                         </div>
-                    </div>}
-                    {!asked && !turns.length && <div className="ea-chips">
-                        {[sampleQuestion, "Wat kost stroom vandaag?", "Hoe check ik mijn energiecontract?"].map((text) => <button key={text} className="ea-chip" onClick={() => void ask(text)}>{text}</button>)}
                     </div>}
                     {turns.map((turn, index) => <div className="ea-turn" key={index}><div className="ea-question">{turn.question}</div><div className="ea-past-answer">{turn.visual?.kind === "prices" && turn.visual.groups?.length ? <PriceChart visual={turn.visual} /> : <FormattedAnswer text={turn.answer} />}</div></div>)}
                     {asked && <div className="ea-question">{asked}</div>}
@@ -1070,6 +1071,9 @@ export default function EnergyAgentConversation({
                     {petraError && <p className="ea-foot" role="status">{petraError}</p>}</>}
                 </div>
                 <div className="ea-composer">
+                {!asked && !turns.length && <div className="ea-chips ea-chips-start">
+                    {[sampleQuestion, "Wat kost stroom vandaag?", "Hoe check ik mijn energiecontract?"].map((text) => <button key={text} className="ea-chip" type="button" onClick={() => void ask(text)}>{text}</button>)}
+                </div>}
                 {uploadName && <p className="ea-pill">📄 {uploadName} · Karen leest mee<button type="button" onClick={() => void clearPdf()} disabled={uploading || busy}>Verwijder</button></p>}
                 {uploadError && <p className="ea-foot" role="alert" style={{ color: "#a13333" }}>{uploadError}</p>}
                 {voiceError && <p className="ea-foot" role="alert" style={{ color: "#a13333" }}>{voiceError}</p>}
