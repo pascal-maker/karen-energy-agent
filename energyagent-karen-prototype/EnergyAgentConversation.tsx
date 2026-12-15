@@ -386,7 +386,11 @@ const css = `
     /* One row that scrolls sideways, so a long question is never cut off by the input. */
     .ea-chips-start { flex-wrap:nowrap; overflow-x:auto; margin:0 -16px 10px; padding:0 16px; scrollbar-width:none; }
     .ea-chips-start::-webkit-scrollbar { display:none; }
-    .ea-chips-start .ea-chip { flex:none; white-space:nowrap; }
+    .ea-chips-start .ea-chip { flex:none; max-width:78%; }
+    /* Before the first question the chat is only as tall as what it shows, so the input
+       follows the welcome card instead of leaving an empty band above it. */
+    .ea[data-empty="true"], .ea[data-empty="true"] .ea-main { min-height:0; }
+    .ea[data-empty="true"] .ea-thread { flex:none; padding-bottom:4px; }
     /* Leave the bottom right free for Framer's "Made in Framer" badge. */
     .ea-privacy summary { padding-right:150px; min-height:44px; }
     .ea-chip { font-size:14px; }
@@ -1017,7 +1021,7 @@ export default function EnergyAgentConversation({
     return (
         <div className="ea-shell" style={style} onDragEnter={onDragOver} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop} data-dragging={dragging}>
         {dragging && <div className="ea-drop" aria-hidden="true"><p>Laat je factuur hier los<span>PDF of foto · Karen leest ze op haar eigen server</span></p></div>}
-        <div className="ea">
+        <div className="ea" data-empty={!asked && !turns.length}>
             <style dangerouslySetInnerHTML={{ __html: css }} />
             <header className="ea-top">
                 <div className="ea-brand"><span className="ea-mark"><img src={KAREN_MARK} alt="" /></span><span className="ea-word" aria-label="EnergyAgent">Energy<span>Agent</span></span></div>
