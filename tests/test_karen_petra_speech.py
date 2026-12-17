@@ -95,8 +95,8 @@ def test_petra_calls_babbeldoos_with_the_space_token(monkeypatch, tmp_path):
     seen = {}
 
     class FakeClient:
-        def __init__(self, src, hf_token=None, verbose=True):
-            seen["token"] = hf_token
+        def __init__(self, src, token=None, verbose=True):
+            seen["token"] = token
 
         def submit(self, *args, **kwargs):
             return types.SimpleNamespace(result=lambda timeout: [str(wav)])

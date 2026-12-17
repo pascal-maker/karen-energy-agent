@@ -17,8 +17,9 @@ def synthesize_petra(text: str) -> bytes:
     from gradio_client import Client
 
     # Anonymous calls share a small ZeroGPU quota and fail once it is used up; the Space's
-    # HF_TOKEN gives Karen the account's own quota.
-    client = Client(SPACE, hf_token=os.getenv("HF_TOKEN", "").strip() or None, verbose=False)
+    # HF_TOKEN gives Karen the account's own quota. gradio_client 2 (Gradio 6) calls it `token`;
+    # the old `hf_token` name raises TypeError.
+    client = Client(SPACE, token=os.getenv("HF_TOKEN", "").strip() or None, verbose=False)
     result = client.submit(
         text, "Petra (aanbevolen)", None, "Narration", 1.0, -1,
         api_name="/speak",
