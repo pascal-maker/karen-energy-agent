@@ -868,6 +868,8 @@ async def api_health() -> dict[str, Any]:
     }
     if problems := model_problems():
         health["answer_model_problems"] = problems
+    if _petra_problem:
+        health["voice_problems"] = dict(_petra_problem)
     return health
 
 
@@ -1313,8 +1315,54 @@ async def api_petra_speech(body: PetraSpeechRequest, request: Request) -> Respon
     try:
         audio = await asyncio.wait_for(asyncio.to_thread(synthesize_petra, answer), timeout=70)
     except Exception as error:
-        raise HTTPException(status_code=503, detail="Petra is nu niet beschikbaar.") from error
-    return Response(content=audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+        _note_petra_problem(error)
+        backup = await _backup_voice(answer)
+        if backup is None:
+            raise HTTPException(status_code=503, detail="Petra is nu niet beschikbaar.") from error
+        return Response(content=backup, media_type="audio/mpeg", headers={"Cache-Control": "no-store", "X-Karen-Voice": "backup"})
+    _petra_problem.clear()
+    return Response(content=audio, media_type="audio/wav", headers={"Cache-Control": "no-store", "X-Karen-Voice": "petra"})
+
+
+# Why Petra last failed, for /api/health; empty again once she speaks.
+_petra_problem: dict[str, str] = {}
+
+
+def _note_petra_problem(error: BaseException) -> None:
+    """Keep a short, secret-free reason: the Babbeldoos quota, a refused HF_TOKEN, a timeout or the error type."""
+    message = str(error).lower()
+    if "zerogpu" in message or "quota" in message:
+        reason = "ZeroGPU quota used up (HF_TOKEN account or anonymous limit)"
+    elif "401" in message or "unauthorized" in message or "invalid" in message and "token" in message:
+        reason = "HF_TOKEN refused by Hugging Face"
+    elif isinstance(error, (asyncio.TimeoutError, TimeoutError)):
+        reason = "Babbeldoos took too long"
+    else:
+        reason = type(error).__name__
+    _petra_problem["petra"] = reason
+    logger.warning("Petra voice failed: %s", reason, exc_info=error)
+
+
+async def _backup_voice(answer: str) -> bytes | None:
+    """When Petra fails, OpenAI's text-to-speech reads the same public answer (MP3); None without a key or budget."""
+    if not os.getenv("OPENAI_API_KEY", "").strip():
+        return None
+    text = realtime_voice.spoken_text(answer)
+    if not text:
+        return None
+    language = question_language(text)
+    try:
+        chunks = realtime_voice.speech(text, language if language in realtime_voice.LANGUAGES else "nl")
+        if chunks is None:
+            _petra_problem["backup_voice"] = "daily spoken-character budget used up"
+            return None
+        audio = await asyncio.wait_for(asyncio.to_thread(lambda: b"".join(chunks)), timeout=40)
+    except Exception as error:
+        _petra_problem["backup_voice"] = type(error).__name__
+        logger.warning("Backup voice failed", exc_info=error)
+        return None
+    _petra_problem.pop("backup_voice", None)
+    return audio or None
 
 
 @api_app.post("/api/realtime-call")

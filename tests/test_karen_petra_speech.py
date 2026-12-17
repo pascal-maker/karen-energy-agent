@@ -58,6 +58,7 @@ def test_petra_service_failure_does_not_expose_internal_error(monkeypatch) -> No
         raise RuntimeError("demo secret diagnostic")
 
     monkeypatch.setattr(app, "synthesize_petra", unavailable)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     token = app._sign_public_speech("Publiek antwoord")
     with TestClient(app.api_app) as client:
         response = client.post("/api/petra-speech", json={"token": token})
@@ -104,3 +105,46 @@ def test_petra_calls_babbeldoos_with_the_space_token(monkeypatch, tmp_path):
     monkeypatch.setenv("HF_TOKEN", "hf_test")
     assert petra_tts.synthesize_petra("Hallo").startswith(b"RIFF")
     assert seen["token"] == "hf_test"
+
+
+def test_petra_failure_falls_back_to_openai_voice_and_reports_why(monkeypatch) -> None:
+    import energy_voice_app as app
+
+    def quota(_text):
+        raise RuntimeError("You have exceeded your ZeroGPU runs limit.")
+
+    read = []
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.setattr(app, "synthesize_petra", quota)
+    monkeypatch.setattr(app.realtime_voice, "speech", lambda text, language: read.append((text, language)) or iter([b"ID3", b"mp3"]))
+    app._petra_problem.clear()
+    monkeypatch.setattr(app._petra_rate_limiter, "allow", lambda *_args: True)
+    token = app._sign_public_speech("Het capaciteitstarief hangt af van je **piekvermogen**.")
+    with TestClient(app.api_app) as client:
+        audio = client.post("/api/petra-speech", json={"token": token})
+        health = client.get("/api/health").json()
+    assert audio.status_code == 200
+    assert audio.headers["content-type"] == "audio/mpeg"
+    assert audio.content == b"ID3mp3"
+    assert read == [("Het capaciteitstarief hangt af van je piekvermogen.", "nl")]
+    assert health["voice_problems"] == {"petra": "ZeroGPU quota used up (HF_TOKEN account or anonymous limit)"}
+    app._petra_problem.clear()
+
+
+def test_petra_failure_without_backup_budget_stays_503(monkeypatch) -> None:
+    import energy_voice_app as app
+
+    def refused(_text):
+        raise RuntimeError("401 Unauthorized")
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.setattr(app, "synthesize_petra", refused)
+    monkeypatch.setattr(app.realtime_voice, "speech", lambda text, language: None)
+    app._petra_problem.clear()
+    monkeypatch.setattr(app._petra_rate_limiter, "allow", lambda *_args: True)
+    token = app._sign_public_speech("Publiek antwoord")
+    with TestClient(app.api_app) as client:
+        response = client.post("/api/petra-speech", json={"token": token})
+    assert response.status_code == 503
+    assert app._petra_problem == {"petra": "HF_TOKEN refused by Hugging Face", "backup_voice": "daily spoken-character budget used up"}
+    app._petra_problem.clear()
