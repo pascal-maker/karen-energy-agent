@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-16T23:06:39+00:00",
+ "generated_at": "2026-12-17T17:55:59+00:00",
  "market": "BE",
  "spot": {
   "unit": "EUR/MWh",
@@ -403,7 +403,7 @@
    ]
   },
   "tomorrow": null,
-  "stale": false,
+  "stale": true,
   "updated_at": "2026-12-16T23:06:39+00:00"
  },
  "history": {
@@ -509,7 +509,7 @@
    "month": "2026-12",
    "avg_so_far": 240.54
   },
-  "stale": false,
+  "stale": true,
   "updated_at": "2026-12-16T23:06:39+00:00"
  },
  "forecast": {
@@ -603,7 +603,7 @@
    }
   ],
   "stale": false,
-  "updated_at": "2026-12-16T23:06:39+00:00"
+  "updated_at": "2026-12-17T17:55:59+00:00"
  },
  "contracts": {
   "as_of": "2026-11-18",
@@ -1086,5 +1086,8 @@
    "licence": "CC BY 4.0"
   }
  ],
- "errors": []
+ "errors": [
+  "spot: Energy-Charts request failed: HTTP Error 503: Service Unavailable",
+  "history: Energy-Charts request failed: HTTP Error 503: Service Unavailable"
+ ]
 }
