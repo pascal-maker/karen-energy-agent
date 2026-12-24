@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-23T21:23:19+00:00",
+ "generated_at": "2026-12-24T18:46:42+00:00",
  "market": "BE",
  "spot": {
   "unit": "EUR/MWh",
@@ -800,7 +800,7 @@
     5
    ]
   },
-  "stale": false,
+  "stale": true,
   "updated_at": "2026-12-23T21:23:19+00:00"
  },
  "history": {
@@ -928,79 +928,79 @@
   "months": [
    {
     "month": "2026-12",
-    "point": 222.66,
-    "low": 174.71,
-    "high": 277.53
+    "point": 222.23,
+    "low": 174.37,
+    "high": 276.99
    },
    {
     "month": "2027-01",
-    "point": 222.66,
-    "low": 173.53,
-    "high": 310.87
+    "point": 222.23,
+    "low": 173.19,
+    "high": 310.27
    },
    {
     "month": "2027-02",
-    "point": 222.66,
-    "low": 152.61,
-    "high": 342.35
+    "point": 222.23,
+    "low": 152.31,
+    "high": 341.68
    },
    {
     "month": "2027-03",
-    "point": 222.66,
-    "low": 152.61,
-    "high": 378.43
+    "point": 222.23,
+    "low": 152.31,
+    "high": 377.69
    },
    {
     "month": "2027-04",
-    "point": 222.66,
-    "low": 144.28,
-    "high": 428.73
+    "point": 222.23,
+    "low": 144.0,
+    "high": 427.89
    },
    {
     "month": "2027-05",
-    "point": 222.66,
-    "low": 138.25,
-    "high": 445.49
+    "point": 222.23,
+    "low": 137.98,
+    "high": 444.62
    },
    {
     "month": "2027-06",
-    "point": 222.66,
-    "low": 138.25,
-    "high": 445.49
+    "point": 222.23,
+    "low": 137.98,
+    "high": 444.62
    },
    {
     "month": "2027-07",
-    "point": 222.66,
-    "low": 138.25,
-    "high": 460.59
+    "point": 222.23,
+    "low": 137.98,
+    "high": 459.7
    },
    {
     "month": "2027-08",
-    "point": 222.66,
-    "low": 138.25,
-    "high": 460.59
+    "point": 222.23,
+    "low": 137.98,
+    "high": 459.7
    },
    {
     "month": "2027-09",
-    "point": 222.66,
-    "low": 138.25,
-    "high": 460.59
+    "point": 222.23,
+    "low": 137.98,
+    "high": 459.7
    },
    {
     "month": "2027-10",
-    "point": 222.66,
-    "low": 138.25,
-    "high": 460.59
+    "point": 222.23,
+    "low": 137.98,
+    "high": 459.7
    },
    {
     "month": "2027-11",
-    "point": 222.66,
-    "low": 138.25,
-    "high": 495.76
+    "point": 222.23,
+    "low": 137.98,
+    "high": 494.8
    }
   ],
   "stale": false,
-  "updated_at": "2026-12-23T21:23:19+00:00"
+  "updated_at": "2026-12-24T18:46:42+00:00"
  },
  "contracts": {
   "as_of": "2026-11-18",
@@ -1484,6 +1484,7 @@
   }
  ],
  "errors": [
+  "spot: Energy-Charts request failed: HTTP Error 503: Service Unavailable",
   "history: Energy-Charts request failed: HTTP Error 503: Service Unavailable"
  ]
 }
