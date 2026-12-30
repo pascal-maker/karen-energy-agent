@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-29T22:15:24+00:00",
+ "generated_at": "2026-12-30T23:47:30+00:00",
  "market": "BE",
  "spot": {
   "unit": "EUR/MWh",
@@ -531,79 +531,79 @@
   "months": [
    {
     "month": "2026-12",
-    "point": 192.62,
-    "low": 151.14,
-    "high": 240.09
+    "point": 190.12,
+    "low": 149.18,
+    "high": 236.97
    },
    {
     "month": "2027-01",
-    "point": 192.62,
-    "low": 150.12,
-    "high": 268.93
+    "point": 190.12,
+    "low": 148.17,
+    "high": 265.44
    },
    {
     "month": "2027-02",
-    "point": 192.62,
-    "low": 132.02,
-    "high": 296.16
+    "point": 190.12,
+    "low": 130.31,
+    "high": 292.31
    },
    {
     "month": "2027-03",
-    "point": 192.62,
-    "low": 132.02,
-    "high": 327.37
+    "point": 190.12,
+    "low": 130.31,
+    "high": 323.12
    },
    {
     "month": "2027-04",
-    "point": 192.62,
-    "low": 124.82,
-    "high": 370.89
+    "point": 190.12,
+    "low": 123.2,
+    "high": 366.07
    },
    {
     "month": "2027-05",
-    "point": 192.62,
-    "low": 119.6,
-    "high": 385.39
+    "point": 190.12,
+    "low": 118.04,
+    "high": 380.38
    },
    {
     "month": "2027-06",
-    "point": 192.62,
-    "low": 119.6,
-    "high": 385.39
+    "point": 190.12,
+    "low": 118.04,
+    "high": 380.38
    },
    {
     "month": "2027-07",
-    "point": 192.62,
-    "low": 119.6,
-    "high": 398.46
+    "point": 190.12,
+    "low": 118.04,
+    "high": 393.28
    },
    {
     "month": "2027-08",
-    "point": 192.62,
-    "low": 119.6,
-    "high": 398.46
+    "point": 190.12,
+    "low": 118.04,
+    "high": 393.28
    },
    {
     "month": "2027-09",
-    "point": 192.62,
-    "low": 119.6,
-    "high": 398.46
+    "point": 190.12,
+    "low": 118.04,
+    "high": 393.28
    },
    {
     "month": "2027-10",
-    "point": 192.62,
-    "low": 119.6,
-    "high": 398.46
+    "point": 190.12,
+    "low": 118.04,
+    "high": 393.28
    },
    {
     "month": "2027-11",
-    "point": 192.62,
-    "low": 119.6,
-    "high": 428.88
+    "point": 190.12,
+    "low": 118.04,
+    "high": 423.31
    }
   ],
   "stale": false,
-  "updated_at": "2026-12-29T22:15:24+00:00"
+  "updated_at": "2026-12-30T23:47:30+00:00"
  },
  "contracts": {
   "as_of": "2026-11-18",
@@ -1087,7 +1087,7 @@
   }
  ],
  "errors": [
-  "spot: Energy-Charts request failed: <urlopen error _ssl.c:994: The handshake operation timed out>",
-  "history: Energy-Charts request failed: The read operation timed out"
+  "spot: Energy-Charts request failed: HTTP Error 504: Gateway Time-out",
+  "history: Energy-Charts request failed: HTTP Error 504: Gateway Time-out"
  ]
 }
